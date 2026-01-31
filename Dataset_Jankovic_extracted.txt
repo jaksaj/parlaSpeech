@@ -1,0 +1,399 @@
+Croatian Parliamentary Speech Recognition:
+Fine-Tuning and Evaluation of State-of-the-Art
+ASR Models
+Jaksˇa Jankovic´
+Faculty of Science
+University of Split
+Split, Croatia
+jjankovic@pmfst.hr
+Index Terms—Automatic speech recognition, multilingual Slavic languages, identifying which base architectures and
+pre-trained models, fine-tuning, parameter-efficient adaptation, adaptation methods optimize the balance between accuracy
+LoRA, low-resource languages, accuracy–efficiency trade-off,
+and computational cost. Furthermore, the controlled exper-
+Croatian, ParlaSpeech-HR, Whisper, Wav2Vec 2.0
+imental framework and findings contribute to the broader
+understandingofhowmodernmultilingualpre-trainedmodels
+I. INTRODUCTION
+adapttomorphologicallycomplex,under-resourcedlanguages
+Automatic speech recognition (ASR) for low-resource lan- in realistic domains.
+guages presents significant technical and practical challenges.
+II. LITERATUREREVIEW
+While large multilingual pre-trained models such as Whisper,
+Wav2Vec 2.0, and XLS-R have demonstrated strong transfer A. Literature Search and Selection Process
+capabilities across languages, it remains unclear which ar- A systematic literature review was conducted following the
+chitectures and adaptation strategies yield the best trade-off Preferred Reporting Items for Systematic Reviews and Meta-
+betweenrecognitionaccuracyandcomputationalefficiencyfor Analyses (PRISMA) guidelines [1]. The search had a cutoff
+a specific language and domain. date of November 17, 2025 and targeted two complemen-
+Croatian is a morphologically rich, low-resource Slavic tary aspects of this thesis: (i) studies on fine-tuned modern
+language with limited labeled speech data and few published automatic speech recognition (ASR) architectures and their
+comparative studies of modern ASR architectures. Earlier comparativeevaluation,and(ii)researchspecificallydedicated
+work on Croatian ASR relied on traditional HMM-based toCroatianASR.Twobibliographicdatabaseswereexamined,
+systems or cross-lingual adaptation from related languages IEEE Xplore and Web of Science (WOS), and the search was
+such as Czech or Slovenian, but these approaches do not restricted to publications written in English.
+leverage contemporary self-supervised learning and multilin- To address these two aspects, two separate search queries
+gual pre-training paradigms. Recent resources such as the were defined and executed independently on both databases.
+ParlaSpeech-HR corpus of parliamentary proceedings provide The first query focused on multilingual ASR based on pre-
+modern, challenging speech data in a realistic domain, yet no trainedarchitectures(e.g.Whisper,Wav2Vec2,XLS-R,MMS,
+systematic evaluation of fine-tuned pre-trained ASR models Wav2Vec-BERT) that are adapted via fine-tuning, transfer
+exists for this corpus. learning, or parameter-efficient methods such as adapters or
+This thesis addresses this gap by conducting a systematic LoRA, and that report quantitative recognition performance
+comparison of contemporary pre-trained ASR architectures- using standard error metrics (WER, CER). The second query
+Whisper, Wav2Vec 2.0/XLS-R, MMS, and Wav2Vec-BERT- targeted work that explicitly develops or evaluates ASR sys-
+when fine-tuned on ParlaSpeech-HR under consistent train- tems for the Croatian language, irrespective of the underly-
+ing and evaluation protocols. The study explicitly quantifies ing modeling paradigm, thereby covering both early HMM-
+accuracy–efficiency trade-offs by measuring both recognition based systems and more recent neural and self-supervised
+performance (WER, CER) and computational characteristics approaches.
+(model size, inference latency, memory consumption). Ad- Foreachquery,duplicateswereremovedandtheremaining
+ditionally, this work evaluates parameter-efficient fine-tuning records were screened at the title and abstract level, followed
+strategies,includingfullfine-tuning,LoRA,andlayer-adaptive by full-text eligibility assessment according to predefined
+LoRA, to determine which techniques are most suitable for inclusionandexclusioncriteria.Theresultingflowsofrecords
+Croatian parliamentary speech recognition. through identification, screening, eligibility, and inclusion are
+The results provide empirical guidance for practitioners summarized for the multilingual ASR query and the Croatian
+developingASRsystemsforCroatianandsimilarlow-resource ASR query in Figures 1 and 2, respectively.
+Records identified prediction over discrete acoustic units to learn robust speech
+from databases Records removed before screening features [3]. OpenAI’s Whisper adopts a different strategy:
+n=170 Duplicate records removed a transformer encoder–decoder trained on hundreds of thou-
+IEEE n=87 n=43 sands of hours of multilingual supervised data from the web,
+WOS n=83
+producing strong robustness across languages and acoustic
+conditions [6]. Meta’s Massively Multilingual Speech (MMS)
+Records screened Records excluded project aims to provide ASR models for hundreds of lan-
+n=127 n=105
+guages, including under-resourced ones [7], [8].
+Reports sought for retrieval Reports not retrieved C. Comparative Architecture Evaluation
+n=22 n=0
+Empirical work demonstrates that different pre-trained ar-
+Reports excluded: chitectures exhibit distinct strengths depending on language,
+Reports assessed for eligibility
+No fine-tuning n=9 domain,anddataavailability.Comparativestudiesacrossmul-
+n=22
+No metrics n=4 tiplelanguagesprovideguidanceforarchitectureselection.For
+Bangla,Whisperismorerobusttoacousticvariationandnoise,
+Studies included in review
+while Wav2Vec-BERT achieves better accuracy on clean, in-
+n=9
+domain data [9]. Evidence exists for favorable performance
+Fig.1. CompactPRISMAflowdiagramforQuery1(multilingualASRfine- of Whisper in Turkish and Indonesian settings [8], [10], [11].
+tuningandcomparativestudies). For Telugu, comparative experiments with Wav2Vec2-XLS-R
+demonstrate architecture-dependent trade-offs [12].
+Records identified Rigorous benchmark construction is essential for fair com-
+from databases Records removed before screening
+parison. The BanSpeech benchmark provides multi-domain
+n=53 Duplicate records removed evaluation (read speech, spontaneous speech, domain-specific
+IEEE n=29 n=1
+content) across varied acoustic conditions [13]. Standardized
+WOS n=24
+preprocessing, consistent hyperparameter tuning, and identi-
+cal decoding strategies are necessary to isolate architectural
+Records screened Records excluded
+differences [9], [10]. These findings collectively demonstrate
+n=52 n=38
+that no single architecture is universally optimal; robustness,
+accuracy, and efficiency depend on language characteristics,
+Reports sought for retrieval Reports not retrieved
+domain, and available data [4], [8], [9], [12]. This motivates
+n=14 n=0
+systematic architectural comparison for new languages rather
+Reports excluded: than adopting a single model family by default.
+Reports assessed for eligibility
+Not focus on ASR n=4
+n=14
+Croatian not focus n=1 D. Fine-Tuning and Parameter-Efficient Adaptation
+Fine-tuning pre-trained models on target-language data has
+Studies included in review
+n=9 become the standard approach for developing high-quality
+ASR systems in low-resource conditions. Updating all model
+Fig.2. CompactPRISMAflowdiagramforQuery2(CroatianASR). parameters is flexible but computationally expensive and
+pronetooverfittingonsmalldatasets.Parameter-efficientfine-
+tuning(PEFT)methodsaddresstheselimitationsbyrestricting
+B. Self-Supervised Learning and Pre-Trained Models for
+trainable parameters to a subset of the model. Low-Rank
+Speech
+Adaptation (LoRA) introduces trainable low-rank matrices
+Modern automatic speech recognition has undergone a into existing weight matrices, reducing trainable parameters
+fundamental transformation through self-supervised learning frommillionstothousandswhileoftenmatchingorexceeding
+and large pre-trained models. Rather than training language- full fine-tuning performance [11], [14], [15]. For example,
+specific acoustic models from scratch, contemporary systems fine-tuning Whisper with LoRA on Turkish yields substantial
+leveragelarge-scaleunlabeledspeechcorporatolearngeneral- reductions in training memory and time with minimal word
+purpose representations adaptable to diverse target languages error rate (WER) degradation [11].
+and domains. Self-supervised learning in speech typically Layer-adaptive LoRA exploits architectural hierarchy by
+operates by masking acoustic sequences and training neural assigning different ranks to different layers, optimizing the
+networks to predict masked content, enabling discovery of balancebetweenexpressivenessandparameterefficiency[14].
+phonetic structure without manual labels [2]–[4]. Two-stageLoRAextendsthisbyfirstadaptingasharedmulti-
+Several influential model families follow this paradigm. lingual backbone, then applying language-specific adaptation,
+Wav2Vec 2.0 and its multilingual extension XLS-R learn mitigating catastrophic forgetting [15]. Cross-lingual adap-
+contextualizedrepresentationsfromrawwaveformsusingcon- tation demonstrates that related-language models can trans-
+trastive objectives [2], [4], [5]. HuBERT employs masked fer effectively; for instance, Czech ASR models have been
+successfully adapted to Croatian by exploiting phonological III. METHODOLOGY
+similarities, significantly reducing required training data [16].
+A. Model Selection
+Multi-domainfine-tuningonreadspeech,spontaneousspeech,
+This study evaluates four state-of-the-art pre-trained ASR
+anddomain-specificcontentachievesmorerobustperformance
+models selected to provide diversity across architectures, pre-
+under distribution shifts [13].
+trainingparadigms,andcomputationalrequirements.Allmod-
+E. Croatian ASR and ParlaSpeech-HR els are open-source and available on the Hugging Face model
+hub.
+Croatian ASR research has evolved from early HMM-
+based systems for dictation and broadcast news [17], [18]
+TABLEI
+through bilingual Slovenian–Croatian systems exploiting lin-
+COMPARISONOFEVALUATEDPRE-TRAINEDASRMODELS.
+guistic similarity [19], [20]. Early resources included the
+VEPRAD database of weather forecasts [21], and subsequent Model Params Arch. Pre- Paradigm
+work refined acoustic and language modeling [22], [23]. training
+Cross-lingualadaptationfromCzechtoCroatiandemonstrated Whisper-Small 244M Enc-Dec 680K hrs Supervised
+super-
+effective transfer from related languages [16]. More recently,
+vised
+multilingual datasets including Croatian have been created Wav2Vec2-XLS-R 300M Encoder 436K hrs, Self-sup.
+through ASR–MT pipelines [24]. 128langs
+MMS-1B 1B Enc+Adapt 500K hrs, Self-sup.
+The ParlaSpeech-HR corpus of Croatian parliamentary pro-
+1.4klangs
+ceedings provides a modern, challenging testbed distinct from Wav2Vec2-BERT 580M Conformer Unsupervised Self-sup.
+earlier domains [25]. Parliamentary speech exhibits charac- data
+teristics complicating ASR: spontaneous, emotionally varied
+utterances, overlapping speech, domain-specific terminology 1) Selected Models and Specifications: Whisper-Small
+(legislativejargon,institutionalpropernames),variablerecord- (244M parameters) represents the supervised learning
+ing conditions, and diverse speaker accents. These properties paradigm. Unlike self-supervised approaches, Whisper is
+make ParlaSpeech-HR suitable for evaluating robustness and trained on multilingual supervised web data, providing ro-
+adaptability of fine-tuned multilingual ASR architectures to bustness to acoustic variation and noise [6]. This architecture
+realistic Croatian applications. Critically, no prior work has serves as a baseline for comparing supervised versus self-
+systematically compared modern pre-trained models on this supervised effectiveness on Croatian parliamentary speech.
+corpus under controlled experimental conditions. Wav2Vec2-XLS-R-300M (300M parameters) is a self-
+supervised encoder trained on speech data across 128 lan-
+F. Research Gap and Thesis Contribution
+guages [5]. The XLS-R variant has demonstrated effective
+Existing Croatian ASR research focuses primarily on cross-lingual transfer to related Slavic languages, including
+HMM-based systems and limited-domain corpora [16]–[24]. Czech-to-Croatianadaptation[16].The300Mvariantbalances
+However,nopublishedstudysystematicallycomparesmodern accuracy and memory requirements for consumer hardware.
+pre-trained ASR architectures (Whisper, Wav2Vec 2.0/XLS- MMS-1B (1,000M parameters) is Meta’s Massively Multi-
+R, MMS, Wav2Vec-BERT) when fine-tuned on ParlaSpeech- lingualSpeechmodel,explicitlydesignedfor1,400languages
+HR under a unified experimental protocol. Three specific including low-resource ones [7]. MMS employs language-
+gaps remain unaddressed: (i) absence of explicit accuracy– specific adapter modules that enable efficient fine-tuning de-
+efficiency analysis across architectures, (ii) lack of empirical spite the large base model size. This architecture directly
+evaluation of LoRA variants applied to Croatian, and (iii) no addresses low-resource language scenarios.
+investigation of how modern multilingual pre-trained models Wav2Vec2-BERT (580M parameters) represents a self-
+comparetohistoricalcross-lingualadaptationincontemporary supervised paradigm combining contrastive learning and
+deep learning contexts. maskedlanguagemodeling[26].Thismodelhasshownstrong
+This thesis addresses these gaps by conducting the first performance on speech representation tasks.
+systematic comparison of pre-trained ASR architectures fine- The selection provides diversity: one supervised (Whisper-
+tuned on ParlaSpeech-HR. Under a unified framework with Small) and three self-supervised models; parameter ranges
+shared preprocessing, normalization, tokenization, and hy- from244Mto1,000M;andproveneffectivenessacrossSlavic
+perparameter tuning, the study evaluates both recognition and morphologically complex languages.
+performance (WER, character error rate on multiple test do-
+B. Fine-Tuning Techniques
+mains) and computational characteristics (model size, infer-
+encelatency,memoryconsumption).Resultsprovideempirical 1) Low-Rank Adaptation (LoRA): LoRA is the primary
+guidance on which architectures and adaptation strategies fine-tuning strategy for all models. LoRA introduces trainable
+yield the most favorable accuracy–efficiency trade-offs for low-rank matrices into existing weight matrices, reducing
+Croatian parliamentary speech, informing ASR system design trainable parameters compared to full fine-tuning while main-
+for related low-resource Slavic languages with similar data taining comparable accuracy [11], [14], [15], [27].
+scarcity and domain challenges. Configuration by model:
+• Whisper-Small: rank r = 16, target modules: attention Mixed-precision training (fp16) reduces memory without
+(q proj, v proj) and FFN layers accuracy loss. Gradient checkpointing trades computation for
+• Wav2Vec2-XLS-R-300M: rank r = 8, target modules: memory,enablingtrainingoflargemodelsonconsumerGPUs.
+attention layers Lower learning rates for LoRA reflect the smaller effective
+• MMS-1B:rankr =8,languageadapter+LoRAonfinal model updates compared to full fine-tuning.
+layers
+E. Experimental Structure
+• Wav2Vec2-BERT: rank r =16, conformer attention and
+FFN modules 1) Phase1:Proof-of-Concept(10–20hours): Initialexper-
+imentsestablishbaselineperformanceandvalidatethetraining
+LoRAisselectedbecauseit(i)enablestrainingonconsumer
+pipeline:
+GPUsbyreducingmemoryrequirements,(ii)requiresminimal
+storage per model, and (iii) has demonstrated comparable 1) Fine-tune Whisper-Small with LoRA on 10 hours of
+accuracy to full fine-tuning on low-resource scenarios [11], ParlaSpeech-HR
+[14]. 2) Repeat at 20 hours; compute WER, CER, inference
+2) Full Fine-Tuning Baseline: Full fine-tuning of Whisper- latency, and peak GPU memory
+Small serves as a comparison baseline. This variant updates 3) Plot learning curve (data size vs. WER)
+all model parameters (learning rate: 1e-5, batch size: 8–16, 4) Decisiongate:ifperformanceimprovespredictably,pro-
+epochs: 5) to quantify LoRA efficiency gains. ceed to Phase 2
+2) Phase2:Four-ModelScaling(20–50–100hours): Main
+C. Data Scaling Experiments comparative evaluation across all models:
+1) ExperimentalDesign: Acorecontributionofthisworkis 1) Fine-tuneeachmodel(Whisper-Small,Wav2Vec2-XLS-
+investigatinghowtrainingdatasizeaffectsmodelperformance R-300M, MMS-1B, Wav2Vec2-BERT) at 20, 50, and
+and computational efficiency. Each of the four models is fine- 100 hours
+tuned on four progressively larger subsets of the ParlaSpeech- 2) Measure: WER, CER, model size (disk), inference time
+HR corpus [25]: (ms), peak memory (GB)
+3) Generate scaling curves for each model
+4) Compare: identify which model benefits most from
+TABLEII
+TRAININGDATASIZESFORSCALINGEXPERIMENTS. additional data and where saturation occurs
+3) Phase 3: Efficiency Analysis and Recommendations:
+Scale Hrs Utt. Purpose
+Final analysis synthesizes results:
+Minimal 10 1k–1.5k Lowerbound;baselineLoRA
+1) Compute wall-clock training time per model and data
+Small 20 2k–3k Low-resourcescenario
+Medium 50 5k–7.5k Domainadaptation size
+Full 100 10k–15k Saturationanalysis 2) Quantify accuracy–efficiency trade-offs
+3) Determine optimal configuration for practitioners with
+Thisdesignenablesthreeobjectives:(i)quantifyinglearning specific data and compute budgets
+curvesandidentifyingsaturationpoints,(ii)comparingscaling 4) Provide recommendations based on empirical findings
+behavioracrossmodels,and(iii)determiningresource-optimal
+F. Evaluation Metrics
+configurations for practitioners with limited data budgets.
+• Word Error Rate (WER): Standard metric for ASR,
+D. Training Configuration computedaspercentageofword-levelsubstitutions,dele-
+tions, and insertions
+1) Hyperparameters: Allexperimentsuseconsistenthyper-
+parameters to isolate architectural effects: • CharacterErrorRate(CER):Importantformorpholog-
+ically complex languages; captures character-level tran-
+scription quality
+TABLEIII
+TRAININGHYPERPARAMETERS. • Inference Latency: Time in milliseconds to decode a
+single utterance
+Parameter Value • Peak Memory: Maximum GPU memory (in GB) during
+training,indicatingcomputationalfeasibilityonconsumer
+LearningRate(LoRA) 1e-4to5e-5
+LearningRate(FullFT) 1e-5 hardware
+Optimizer AdamW(β1=0.9,β2=0.999) • Model Size: Disk footprint (MB) of fine-tuned adapter
+BatchSize 8(perdevice)
+weights, relevant for deployment
+GradientAccumulationSteps 2–4
+WarmupSteps 500–1,000
+TrainingEpochs 3–5 G. Implementation Tools and Environment
+EvaluationStrategy Steps(every500steps)
+1) Core Libraries:
+MixedPrecision fp16
+MaxAudioLength 30sec • Hugging Face Transformers: Model loading, tokeniza-
+GradientCheckpointing Enabled
+tion, and architecture interfaces
+• Hugging Face PEFT: LoRA implementation via 100h), while its acoustic and linguistic complexity provides
+LoraConfig and get_peft_model() a rigorous testbed for comparing the robustness of modern
+• Datasets: Streaming and batch loading of ParlaSpeech- architectures like Whisper, XLS-R, and MMS.
+HR
+• PyTorch + Accelerate: GPU acceleration and mixed- REFERENCES
+precision training
+[1] M.J.Page,J.E.McKenzie,P.M.Bossuyt,I.Boutron,T.C.Hoffmann,
+2) Audio Processing and Evaluation: C. D. Mulrow, L. Shamseer, J. M. Tetzlaff, E. A. Akl, S. E. Brennan,
+R. Chou, J. Glanville, J. M. Grimshaw, A. Hro´bjartsson, M. M. Lalu,
+• librosa: Audio resampling (16 kHz standard for all T.Li,E.W.Loder,E.Mayo-Wilson,S.McDonald,L.A.McGuinness,
+models) L. A. Stewart, J. Thomas, A. C. Tricco, V. A. Welch, P. Whiting,
+• torchaudio: Feature extraction and D. Moher, “The prisma 2020 statement: an updated guideline for
+reportingsystematicreviews,”BMJ,vol.372,2021.[Online].Available:
+• jiwer: WER and CER computation https://www.bmj.com/content/372/bmj.n71
+• Weights & Biases: Experiment tracking and learning [2] A. Baevski, H. Zhou, A. Mohamed, and M. Auli, “wav2vec 2.0:
+curve visualization A framework for self-supervised learning of speech representations,”
+2020.[Online].Available:https://arxiv.org/abs/2006.11477
+H. Expected Outputs [3] W.-N.Hsu,B.Bolte,Y.-H.H.Tsai,K.Lakhotia,R.Salakhutdinov,and
+A. Mohamed, “Hubert: Self-supervised speech representation learning
+1) Scaling curves showing data size vs. WER, CER, train- by masked prediction of hidden units,” IEEE/ACM Transactions on
+ing time, and memory for all four models
+Audio,Speech,andLanguageProcessing,vol.29,pp.3451–3460,2021.
+[4] S. Hu, X. Xie, M. Geng, Z. Jin, J. Deng, G. Li, Y. Wang, M. Cui,
+2) Resultstable with16configurations (4models ×4data
+T.Wang,H.Meng,andX.Liu,“Self-supervisedasrmodelsandfeatures
+sizes) reporting WER, CER, latency, and memory fordysarthricandelderlyspeechrecognition,”IEEE/ACMTransactions
+3) Analysis of accuracy–efficiency trade-offs and model- on Audio, Speech, and Language Processing, vol. 32, pp. 3561–3575,
+2024.
+specific scaling behavior
+[5] A. Conneau, A. Baevski, R. Collobert, A. Mohamed, and
+4) Recommendations for practitioners: which model to use M.Auli,“Unsupervisedcross-lingualrepresentationlearningforspeech
+given data and compute constraints recognition,”2020.[Online].Available:https://arxiv.org/abs/2006.13979
+[6] A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey,
+5) Implementation code (data loading, LoRA fine-tuning,
+and I. Sutskever, “Robust speech recognition via large-scale weak
+evaluation) for reproducibility supervision,”2022.[Online].Available:https://arxiv.org/abs/2212.04356
+[7] V. Pratap, A. Tjandra, B. Shi, P. Tomasello, A. Babu, S. Kundu,
+IV. DATASET A. Elkahky, Z. Ni, A. Vyas, M. Fazel-Zarandi, A. Baevski,
+Y. Adi, X. Zhang, W.-N. Hsu, A. Conneau, and M. Auli, “Scaling
+This study utilizes the ParlaSpeech-HR corpus, a large- speech technology to 1,000+ languages,” 2023. [Online]. Available:
+scale collection of Croatian parliamentary proceedings tai- https://arxiv.org/abs/2305.13516
+loredfortrainingandevaluatingautomaticspeechrecognition [8] A. Adila, D. Lestari, A. Purwarianti, D. Tanaya, K. Azizah, and
+S.Sakti,“Enhancingindonesianautomaticspeechrecognition:Evaluat-
+systems. As described by Ljubesˇic´ et al. [25], the dataset ingmultilingualmodelswithdiversespeechvariabilities,”in202427th
+consists of approximately 3,110 hours of speech recorded in ConferenceoftheOrientalCOCOSDAInternationalCommitteeforthe
+Co-ordinationandStandardisationofSpeechDatabasesandAssessment
+the Croatian Parliament between 2015 and 2022. It contains
+Techniques(O-COCOSDA),2024,pp.1–6.
+922,679 sentence-level audio segments aligned with their cor-
+[9] M. S. Islam Ridoy, S. Akter, and M. A. Rahman, “Adaptability of asr
+responding textual transcripts, featuring 493 distinct speakers modelsonlow-resourcelanguage:Acomparativestudyofwhisperand
+(348 male, 145 female) from 32 different political parties. wav2vec-bertonbangla,”in20252ndInternationalConferenceonNext-
+Generation Computing, IoT and Machine Learning (NCIM), 2025, pp.
+Unlike standard read speech corpora (such as audiobooks)
+1–6.
+or broadcast news, ParlaSpeech-HR captures a complex, real- [10] S. Oyucu, “Comparing the fine-tuning and performance of whisper
+isticdomain.Thespeechisspontaneousandoftenemotionally pre-trained models for turkish speech recognition task,” in 2023 7th
+International Symposium on Multidisciplinary Studies and Innovative
+charged, containing phenomena typical of legislative debates:
+Technologies(ISMSIT),2023,pp.1–4.
+overlapping speech, interruptions, hesitations, and diverse re- [11] H. Polat, A. K. Turan, C. Kocak, and H. B. Ulas, “Implementation
+gional accents. Furthermore, the vocabulary is specialized, of a whisper architecture-based turkish automatic speech recognition
+(asr)systemandevaluationoftheeffectoffine-tuningwithalow-rank
+richinlegalterminology,institutionalreferences,andpolitical
+adaptation(lora)adapteronitsperformance,”ELECTRONICS,vol.13,
+jargon, which presents a significant challenge for general- no.21,NOV2024.
+purpose ASR models. [12] A.R.Bharadwaj,K.LaxmiSrina,K.Snuhith,R.Bhavani,andM.A.
+Jabbar, “Telugu language low-resource asr fine-tuning with wav2vec2-
+The dataset was constructed by automatically aligning of-
+xls-r-300 and interface development,” in 2025 Global Conference in
+ficial audio recordings with parliamentary transcripts. While EmergingTechnology(GINOTECH),2025,pp.1–6.
+the training set contains automatically aligned data suitable [13] A.M.Samin,M.H.Kobir,M.M.S.Rafee,M.F.Ahmed,M.Hasan,
+P. Ghosh, S. Kibria, and M. S. Rahman, “Banspeech: A multi-domain
+forlarge-scaletraining,thetestsplitsweremanuallyvalidated
+bangla speech recognition benchmark toward robust performance in
+to ensure reliable evaluation metrics. The data is publicly challengingconditions,”IEEEAccess,vol.12,pp.34527–34538,2024.
+available under a Creative Commons license and can be [14] Y. Han, H. Chen, J. Du, C.-Q. Kong, S.-f. Xiong, and J. Pan, “Layer-
+adaptivelow-rankadaptationoflargeasrmodelforlow-resourcemul-
+accessed via the official repository
+tilingual scenarios,” in 2024 IEEE 14th International Symposium on
+ParlaSpeech-HR is selected for this thesis because it rep- ChineseSpokenLanguageProcessing(ISCSLP),2024,pp.696–700.
+resents the most comprehensive resource for Croatian speech [15] C.Y.Kwok,H.Liu,J.Q.Yip,S.Li,andE.S.Chng,“Atwo-stagelora
+strategyforexpandinglanguagecapabilitiesinmultilingualasrmodels,”
+recognition currently available. Its size supports the data scal-
+IEEETransactionsonAudio,SpeechandLanguageProcessing,vol.33,
+ing experiments proposed in the methodology (10h, 20h, 50h, pp.2576–2590,2025.
+[16] J.Nouza,P.Cerva,J.Zdansky,andM.Kucharova,“Astudyonadapting
+czech automatic speech recognition system to croatian language,” in
+ProceedingsELMAR-2012,2012,pp.227–230.
+[17] P. Scheytt, P. Geutner, and A. Waibel, “Serbo-croatian lvcsr on the
+dictationandbroadcastnewsdomain,”inProceedingsofthe1998IEEE
+International Conference on Acoustics, Speech and Signal Processing,
+ICASSP’98(Cat.No.98CH36181),vol.2,1998,pp.897–900vol.2.
+[18] B. Dropuljic and D. Petrinovic, “Development of acoustic model for
+croatianlanguageusinghtk,”AUTOMATIKA,vol.51,no.1,pp.79–88,
+2010.
+[19] J.Zibert,S.Martincic-Ipsic,I.Ipsic,andF.Mihelic,“Bilingualspeech
+recognitionofslovenianandcroatianweatherforecasts,”inProceedings
+EC-VIP-MC 2003. 4th EURASIP Conference focused on Video/Image
+ProcessingandMultimediaCommunications(IEEECat.No.03EX667),
+vol.2,2003,pp.637–642vol.2.
+[20] S.Martincic-Ipsic,J.Zibert,I.Ipsic,andF.Mihelic,“Abilingualspoken
+dialogsystemforslovenianandcroatianweatherforecast,”inTheIEEE
+Region8EUROCON2003.ComputerasaTool.,vol.2,2003,pp.140–
+143vol.2.
+[21] S. Martincic-Ipsic and I. Ipsic, “Veprad: a croatian speech database of
+weatherforecasts,”inProceedingsofthe25thInternationalConference
+onInformationTechnologyInterfaces,2003.ITI2003.,2003,pp.321–
+326.
+[22] S. Martincic-Ipsic, S. Ribaric, and I. Ipsic, “Acoustic modelling for
+croatian speech recognition and synthesis,” INFORMATICA, vol. 19,
+no.2,pp.227–254,2008.
+[23] S. Martincic-Ipsic, M. Pobar, and I. Ipsic, “Croatian large vocabulary
+automaticspeechrecognition,”AUTOMATIKA,vol.52,no.2,pp.147–
+157,APR-JUN2011.
+[24] W. Zaghouani, S. Seljan, I. Dunder, R. Yahiaoui, and A. Al-Adwan,
+“Creating a multilingual dataset in arabic and croatian from sports
+videos through a data processing pipeline combining asr and mt,” in
+ARABICLANGUAGEPROCESSING:FROMTHEORYTOPRACTICE,
+ICALP2023,PTII,ser.CommunicationsinComputerandInformation
+Science,B.HdioudandS.Aouragh,Eds.,vol.2340,2025,pp.182–195,
+8th International Conference on Arabic Language Processing, Rabat,
+MOROCCO,APR19-20,2024.
+[25] N. Ljubesˇic´, P. Rupnik, and D. Korzˇinek, The ParlaSpeech Collection
+ofAutomaticallyGeneratedSpeechandTextDatasetsfromParliamen-
+taryProceedings. SpringerNatureSwitzerland,Nov.2024,p.137–150.
+[Online].Available:http://dx.doi.org/10.1007/978-3-031-77961-9 10
+[26] Y.-A. Chung, Y. Zhang, W. Han, C.-C. Chiu, J. Qin, R. Pang,
+and Y. Wu, “W2v-bert: Combining contrastive learning and masked
+language modeling for self-supervised speech pre-training,” 2021.
+[Online].Available:https://arxiv.org/abs/2108.06209
+[27] E. J. Hu, Y. Shen, P. Wallis, Z. Allen-Zhu, Y. Li, S. Wang, L. Wang,
+and W. Chen, “Lora: Low-rank adaptation of large language models,”
+2021.[Online].Available:https://arxiv.org/abs/2106.09685

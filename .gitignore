@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.env
+.DS_Store
+
+# Data and outputs
+data_subsets/
+runs/
+results/
+
+# Caches
+datasets/
+cache/
